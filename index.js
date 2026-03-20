@@ -3,7 +3,7 @@ require('dotenv').config();
 const TelegramBot = require('node-telegram-bot-api');
 const token = process.env.BOT_TOKEN;
 const bot = new TelegramBot(token, { polling: true });
-const bookings =  {};
+const bookings =  loadBookings();
 const userState = {};  
 bot.setMyCommands([
     { command: '/start', description: 'Начать работу' },
@@ -11,6 +11,18 @@ bot.setMyCommands([
 ]);
 
 // Я создаю бота, используя токен из переменных окружения. Включаю режим polling для получения обновлений от Telegram.
+const fs = require('fs');
+
+function loadBookings() {
+    if (!fs.existsSync('bookings.json')) return{};
+    return JSON.parse(fs.readFileSync('bookings.json'));
+}
+
+function  saveBookings(data) { 
+    fs.writeFileSync('bookings.json', JSON.stringify(data, null, 2));
+}
+
+
 
 bot.on ('message', (msg) => {
     const chatId = msg.chat.id;
@@ -25,6 +37,7 @@ bot.on ('message', (msg) => {
             name: text,
             chatId: chatId
         } 
+         saveBookings(bookings);   
         // Я сохраняю бронирование в объекте bookings, используя дату и время в качестве ключей. Внутри я сохраняю имя пользователя и его chatId для подтверждения бронирования.
         delete userState[chatId];
 
