@@ -1,9 +1,9 @@
-const telegramApi = require('node-telegram-bot-api');
 require('dotenv').config();
+const fs = require('fs');
 const TelegramBot = require('node-telegram-bot-api');
 const token = process.env.BOT_TOKEN;
 const bot = new TelegramBot(token, { polling: true });
-const bookings =  loadBookings();
+const bookings = loadBookings();
 const userState = {};  
 bot.setMyCommands([
     { command: '/start', description: 'Начать работу' },
@@ -11,11 +11,16 @@ bot.setMyCommands([
 ]);
 
 // Я создаю бота, используя токен из переменных окружения. Включаю режим polling для получения обновлений от Telegram.
-const fs = require('fs');
 
 function loadBookings() {
-    if (!fs.existsSync('bookings.json')) return{};
-    return JSON.parse(fs.readFileSync('bookings.json'));
+    try {
+        if (!fs.existsSync('bookings.json')) return {};
+        const data = fs.readFileSync('bookings.json');
+        return data.length ? JSON.parse(data) : {};
+    } catch (e) {
+        console.error('Ошибка чтения bookings.json:', e);
+        return {};
+    }
 }
 
 function  saveBookings(data) { 
@@ -28,7 +33,7 @@ bot.on ('message', (msg) => {
     const chatId = msg.chat.id;
     const text = msg.text;
    
-    if (userState [chatId] && text !== '/start') {
+    if (userState[chatId] && text && text !== '/start') {
         const {date, time} = userState[chatId];
         if (!bookings[date]) {
             bookings[date] = {};
@@ -158,4 +163,3 @@ function buildSlotsForDay(dateStr) {
 }
 
 // Эта функция создает массив слотов для конкретного дня.
-
