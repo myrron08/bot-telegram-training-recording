@@ -7,7 +7,9 @@ const bookings = loadBookings();
 const userState = {};  
 bot.setMyCommands([
     { command: '/start', description: 'Начать работу' },
-    { command: '/mybookings', description: 'Мои записи' }
+    { command: '/mybookings', description: 'Мои записи' },
+    { command: '/cancel', description: 'Отменить запись' }
+
 ]);
 
 // Я создаю бота, используя токен из переменных окружения. Включаю режим polling для получения обновлений от Telegram.
@@ -32,7 +34,32 @@ function  saveBookings(data) {
 bot.on ('message', (msg) => {
     const chatId = msg.chat.id;
     const text = msg.text;
-   
+    
+   if (text === '/cancel') { 
+    const userBookings = [];
+    
+    for (const date in bookings) {
+        for (const time in bookings[date]) {
+            if (bookings[date][time]?.chatId === chatId) {
+                userBookings.push({date, time});
+            }
+        }
+    }
+    if (userBookings.length === 0) {
+        return bot.sendMessage(chatId, 'У вас нет активных бронирований для отмены.');
+    }
+    const keyboard = {
+        reply_markup: {
+            inline_keyboard: userBookings.map(b => [{
+                text: `  📅 ${b.date} ⏰ ${b.time}`,
+                callback_data: `cancel_${b.date}_${b.time}`
+            }])
+        }    
+    };
+    return bot.sendMessage(chatId, 'Выберите бронирование для отмены:', keyboard);
+    }
+
+
     if (userState[chatId] && text && text !== '/start') {
         const {date, time} = userState[chatId];
         if (!bookings[date]) {
@@ -81,11 +108,37 @@ bot.on ('message', (msg) => {
 
 
 
-bot.on('callback_query',(query) => {
+            bot.on('callback_query',(query) => {
     const chatId = query.message.chat.id;
     const data = query.data;
 
     bot.answerCallbackQuery(query.id);
+            
+    if (data.startsWith('cancel_')) {
+    const [_, date, time] = data.split('_');
+
+    if (
+        bookings[date] &&
+        bookings[date][time] &&
+        bookings[date][time].chatId === chatId
+    ) {
+        delete bookings[date][time];
+
+        if (Object.keys(bookings[date]).length === 0) {
+            delete bookings[date];
+        }
+
+        saveBookings(bookings);
+
+        return bot.sendMessage(
+            chatId,
+            `❌ Запись на ${date} ${time} отменена`
+        );
+    }
+
+    return bot.sendMessage(chatId, 'Ошибка отмены');
+}
+            
 
     // ДАТА
     if (data.startsWith('data_')){
@@ -128,6 +181,7 @@ bot.on('callback_query',(query) => {
         );
     }
 });
+
 //Я обрабатываю callback_query от Telegram. 
 // В зависимости от callback_data определяю, нажата дата или время.
 // Если дата — генерирую доступные слоты и динамически создаю inline клавиатуру через map.
@@ -162,4 +216,4 @@ function buildSlotsForDay(dateStr) {
     return slots;
 }
 
-// Эта функция создает массив слотов для конкретного дня.
+// Эта функция создает массив слотов для конкретного дня
